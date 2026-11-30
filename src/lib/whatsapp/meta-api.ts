@@ -26,6 +26,10 @@ export interface MetaPhoneInfo {
   display_phone_number: string
   verified_name?: string
   quality_rating?: string
+  account_mode?: 'SANDBOX' | 'LIVE'
+  status?: string
+  platform_type?: string
+  is_on_biz_app?: boolean
 }
 
 export interface MetaPhoneHealth {
@@ -133,7 +137,7 @@ export async function verifyPhoneNumber(
   args: VerifyPhoneNumberArgs
 ): Promise<MetaPhoneInfo> {
   const { phoneNumberId, accessToken } = args
-  const url = `${META_API_BASE}/${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating`
+  const url = `${META_API_BASE}/${phoneNumberId}?fields=id,display_phone_number,verified_name,quality_rating,account_mode,status,platform_type,is_on_biz_app`
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })

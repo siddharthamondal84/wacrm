@@ -22,3 +22,8 @@ shadow_port = 54320
 # one failure mode this whole check exists to prevent. 17 is the CLI's
 # current default, not a reading of the live project.
 major_version = 17
+
+# Meta sends requests without a Supabase JWT. This exception applies only
+# to the WhatsApp webhook; its GET token and POST HMAC are checked in code.
+[functions.meta-whatsapp-webhook]
+verify_jwt = false

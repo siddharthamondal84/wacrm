@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { HEARTBEAT_MS, IDLE_AFTER_MS, type StoredPresence } from "@/lib/presence";
+import { IDLE_AFTER_MS, type StoredPresence } from "@/lib/presence";
+import { PresenceHeartbeatScheduler } from "@/lib/presence-heartbeat-scheduler";
 
 /**
  * PresenceHeartbeat — headless. Mount ONCE per signed-in dashboard tab
@@ -34,8 +35,6 @@ export function PresenceHeartbeat() {
     if (!accountId) return;
 
     const supabase = createClient();
-    let cancelled = false;
-    let lastBeatAt = 0;
     lastActivityRef.current = Date.now();
 
     const markActive = () => {
@@ -48,23 +47,24 @@ export function PresenceHeartbeat() {
       return "online";
     };
 
-    const beat = async () => {
-      if (cancelled) return;
-      // Coalesce bursts: a tab refocus fires visibilitychange AND focus
-      // together, so skip a beat within 1s of the last to avoid two RPCs
-      // in the same frame. The 30s interval is never affected.
-      const t = Date.now();
-      if (t - lastBeatAt < 1_000) return;
-      lastBeatAt = t;
-      const { error } = await supabase.rpc("touch_presence", {
-        p_status: currentStatus(),
-      });
-      if (error && !cancelled) {
-        // Non-fatal: presence is best-effort. Log once per failure so a
-        // misconfigured RPC is visible without spamming.
-        console.error("[PresenceHeartbeat] touch_presence failed:", error.message);
-      }
-    };
+    const scheduler = new PresenceHeartbeatScheduler(
+      async () => await supabase.rpc("touch_presence", { p_status: currentStatus() }),
+      (error, transient, firstFailure) => {
+        if (!firstFailure) return;
+        if (transient) {
+          // Browser/network interruptions are expected; the scheduler
+          // retries. A warning avoids Next's development error overlay.
+          console.warn("[PresenceHeartbeat] Supabase temporarily unreachable; retrying");
+        } else {
+          // Keep actionable auth/RPC errors visible without logging the
+          // server's message, user details, or request credentials.
+          console.error("[PresenceHeartbeat] touch_presence rejected", {
+            code: "code" in error ? error.code ?? "unknown" : "unknown",
+          });
+        }
+      },
+      () => console.info("[PresenceHeartbeat] Supabase connection restored"),
+    );
 
     // Activity listeners. `passive` so we never block scroll/input.
     const activityEvents: (keyof DocumentEventMap)[] = [
@@ -82,22 +82,26 @@ export function PresenceHeartbeat() {
     // the visibilitychange + focus double-fire.
     const onReturn = () => {
       if (!document.hidden) markActive();
-      void beat();
+      scheduler.trigger();
     };
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onOnline);
 
-    void beat();
-    const interval = setInterval(() => void beat(), HEARTBEAT_MS);
+    scheduler.start();
+
+    function onOnline() {
+      scheduler.trigger(true);
+    }
 
     return () => {
-      cancelled = true;
-      clearInterval(interval);
+      scheduler.stop();
       activityEvents.forEach((e) =>
         document.removeEventListener(e, markActive),
       );
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onOnline);
     };
   }, [accountId]);
 

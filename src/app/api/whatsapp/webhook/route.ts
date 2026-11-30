@@ -265,6 +265,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
+  // Only structural metadata is logged. Never log the raw body, tokens,
+  // customer identifiers, or message text.
+  console.info('[whatsapp-webhook]', {
+    stage: 'accepted',
+    entries: body.entry?.length ?? 0,
+    changes: body.entry?.reduce((count, entry) => count + (entry.changes?.length ?? 0), 0) ?? 0,
+  })
+
   // Process AFTER the response so we ack Meta within their ~20s timeout
   // (a slow ack triggers Meta retries + duplicate inserts), while still
   // guaranteeing the work runs to completion.
@@ -283,7 +291,10 @@ export async function POST(request: Request) {
     try {
       await processWebhook(body)
     } catch (error) {
-      console.error('Error processing webhook:', error)
+      console.error('[whatsapp-webhook]', {
+        stage: 'processing_failed',
+        error: error instanceof Error ? error.name : 'unknown',
+      })
     }
   })
 
@@ -355,9 +366,13 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       }
 
       // Handle incoming messages
-      if (!value.messages || !value.contacts) continue
+      if (!value.messages?.length) continue
 
-      const phoneNumberId = value.metadata.phone_number_id
+      const phoneNumberId = value.metadata?.phone_number_id
+      if (!phoneNumberId) {
+        console.warn('[whatsapp-webhook]', { stage: 'missing_phone_number_id' })
+        continue
+      }
 
       // Find user's config by phone_number_id. `.single()` returns
       // PGRST116 for both 0 rows AND ≥2 rows — distinguish them so
@@ -396,11 +411,33 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
 
       const config = configRows[0]
 
+      if (config.waba_id && entry.id && config.waba_id !== entry.id) {
+        console.error('[whatsapp-webhook]', {
+          stage: 'waba_mismatch',
+          phoneNumberId,
+          wabaId: entry.id,
+          accountId: config.account_id,
+        })
+        continue
+      }
+
+      console.info('[whatsapp-webhook]', {
+        stage: 'tenant_resolved',
+        phoneNumberId,
+        wabaId: entry.id,
+        accountId: config.account_id,
+        messages: value.messages.length,
+        contactsPresent: Boolean(value.contacts?.length),
+      })
+
       const decryptedAccessToken = decrypt(config.access_token)
 
       for (let i = 0; i < value.messages.length; i++) {
         const message = value.messages[i]
-        const contact = value.contacts[i] || value.contacts[0]
+        const contact = value.contacts?.find((candidate) =>
+          (message.from && candidate.wa_id === message.from) ||
+          (message.from_user_id && candidate.user_id === message.from_user_id)
+        ) ?? value.contacts?.[i] ?? value.contacts?.[0]
 
         await processMessage(
           message,
@@ -756,7 +793,12 @@ async function processMessage(
     .select('id')
 
   if (msgError) {
-    console.error('Error inserting message:', msgError)
+    console.error('[whatsapp-webhook]', {
+      stage: 'message_insert_failed',
+      accountId,
+      messageId: message.id,
+      code: msgError.code,
+    })
     return
   }
 
@@ -771,6 +813,13 @@ async function processMessage(
     )
     return
   }
+
+  console.info('[whatsapp-webhook]', {
+    stage: 'message_persisted',
+    accountId,
+    messageId: message.id,
+    conversationId: conversation.id,
+  })
 
   const isFirstInboundMessage = await claimFirstInboundMessage(
     supabaseAdmin(),

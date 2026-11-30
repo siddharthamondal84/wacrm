@@ -98,15 +98,16 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
 }))
 
 const meta = vi.hoisted(() => ({
-  verifyPhoneNumber: vi.fn(async () => ({ id: '111222333', display_phone_number: '+1 555 0100' })),
+  verifyPhoneNumber: vi.fn(async (): Promise<import('@/lib/whatsapp/meta-api').MetaPhoneInfo> => ({ id: '111222333', display_phone_number: '+1 555 0100' })),
   listWabaPhoneNumbers: vi.fn(async () => [{ id: '111222333' }]),
   registerPhoneNumber: vi.fn(async () => ({ success: true })),
   subscribeWabaToApp: vi.fn(async () => ({ success: true })),
-  getSubscribedApps: vi.fn(async () => []),
+  getSubscribedApps: vi.fn(async (): Promise<import('@/lib/whatsapp/meta-api').SubscribedApp[]> => []),
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => meta)
 
 import { DELETE, GET, POST } from './route'
+import { GET as verifyRegistration } from './verify-registration/route'
 import { __resetRateLimitForTests } from '@/lib/rate-limit'
 
 function saveConfig(overrides: Record<string, unknown> = {}) {
@@ -191,6 +192,40 @@ describe('POST /api/whatsapp/config', () => {
 describe('POST /api/whatsapp/config registration state', () => {
   const REGISTERED_AT = '2026-01-01T00:00:00.000Z'
 
+  it('accepts a connected Meta sandbox number without a PIN or /register', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', account_mode: 'SANDBOX', status: 'CONNECTED' })
+    const res = await saveConfig({ pin: undefined })
+    expect(await res.json()).toMatchObject({ registered: true, registration_skipped: false })
+    expect(meta.registerPhoneNumber).not.toHaveBeenCalled()
+    expect(configInserts[0].registered_at).toBeNull()
+  })
+
+  it('does not let a PIN trigger /register for a connected sandbox number', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', account_mode: 'SANDBOX', status: 'CONNECTED' })
+    await saveConfig()
+    expect(meta.registerPhoneNumber).not.toHaveBeenCalled()
+  })
+
+  it('still requires registration for a live production number', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', account_mode: 'LIVE', status: 'CONNECTED' })
+    const res = await saveConfig({ pin: undefined })
+    expect(await res.json()).toMatchObject({ registered: false, registration_skipped: true })
+  })
+
+  it('does not register a verified coexistence number even when a PIN is supplied', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', account_mode: 'LIVE', status: 'CONNECTED', platform_type: 'CLOUD_API', is_on_biz_app: true })
+    const res = await saveConfig()
+    expect(await res.json()).toMatchObject({ registered: true, registration_skipped: false })
+    expect(meta.registerPhoneNumber).not.toHaveBeenCalled()
+    expect(configInserts[0].registered_at).toBeNull()
+  })
+
+  it('does not infer coexistence from CONNECTED alone', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', account_mode: 'LIVE', status: 'CONNECTED', platform_type: 'CLOUD_API' })
+    await saveConfig()
+    expect(meta.registerPhoneNumber).toHaveBeenCalledTimes(1)
+  })
+
   it('clears registered_at when the phone number changes and no PIN is given', async () => {
     storedConfig = { ...STORED_CONFIG, registered_at: REGISTERED_AT }
     meta.verifyPhoneNumber.mockResolvedValueOnce({
@@ -227,6 +262,23 @@ describe('POST /api/whatsapp/config registration state', () => {
     expect(body).toMatchObject({ success: true, registered: true, registration_skipped: false })
     expect(meta.registerPhoneNumber).not.toHaveBeenCalled()
     expect(configUpdates[0]).toMatchObject({ registered_at: REGISTERED_AT })
+  })
+})
+
+describe('GET /api/whatsapp/config/verify-registration', () => {
+  it('reports connected coexistence separately from missing local registration and unverified webhook reachability', async () => {
+    storedConfig = STORED_CONFIG
+    meta.verifyPhoneNumber.mockResolvedValueOnce({ id: '111222333', display_phone_number: '+44 20 1234 5678', status: 'CONNECTED', platform_type: 'CLOUD_API', is_on_biz_app: true })
+    meta.getSubscribedApps.mockResolvedValueOnce([{ whatsapp_business_api_data: { id: 'app-1' } }])
+    const res = await verifyRegistration()
+    expect(await res.json()).toMatchObject({
+      token_valid: true,
+      cloud_api_connection: 'connected',
+      coexistence: 'verified',
+      webhook_reachability: 'unverified',
+      local_registration: 'not_recorded',
+      checks: { waba_subscribed_to_app: true, locally_marked_registered: false },
+    })
   })
 })
 

@@ -411,6 +411,18 @@ function InboxPageInner() {
     };
   }, []);
 
+  // Realtime can miss a change without a disconnect notification. Refresh
+  // visible Inbox tabs periodically so persisted webhook messages converge
+  // even when no websocket event arrives.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setResyncToken((n) => n + 1);
+      }
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   /**
    * Manual refresh trigger for the thread-header refresh button.
    * Bumps the same resyncToken the reconnect / visibility paths use,

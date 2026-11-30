@@ -28,6 +28,7 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
+import { phoneRegistrationStatus } from '@/lib/whatsapp/registration-status'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 
@@ -435,7 +436,10 @@ export async function POST(request: Request) {
     // is not a failure, just an incomplete-but-valid save.
     let registrationSkipped = false
 
-    const needsRegistration = !sameNumber || (typeof pin === 'string' && pin.length > 0)
+    // Meta's connected sandbox numbers are provisioned without a user PIN.
+    // Use Meta's account mode and status, never the display-number prefix.
+    const { connectedSandbox, coexistenceVerified } = phoneRegistrationStatus(phoneInfo, registeredAt)
+    const needsRegistration = !connectedSandbox && !coexistenceVerified && (!sameNumber || (typeof pin === 'string' && pin.length > 0))
     if (needsRegistration) {
       if (!pin) {
         // No PIN provided. Meta TEST numbers (Developer Console) are
@@ -562,7 +566,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       saved: true,
-      registered: registeredAt != null,
+      registered: registeredAt != null || connectedSandbox || coexistenceVerified,
       // Credentials are valid and saved, but inbound webhook
       // registration was skipped because no PIN was supplied (e.g. a
       // Meta test number). The UI shows the "Not registered" banner

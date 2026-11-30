@@ -116,11 +116,12 @@ export function WhatsAppConfig() {
   const [mirrorMedia, setMirrorMedia] = useState(true);
   const [savingMirror, setSavingMirror] = useState(false);
 
-  // True once /register has succeeded on Meta's side (timestamp set
-  // in the row). When false, the saved config is metadata-only and
-  // Meta will silently drop every inbound event — that's the
-  // multi-number bug that prompted this work.
-  const isRegistered = Boolean(config?.registered_at);
+  // Meta connection is checked separately from the historical local
+  // /register timestamp. Coexistence needs Meta's Business app field.
+  const [connectedSandbox, setConnectedSandbox] = useState(false);
+  const [cloudApiConnected, setCloudApiConnected] = useState<boolean | null>(null);
+  const [coexistenceVerified, setCoexistenceVerified] = useState<boolean | null>(null);
+  const isRegistered = Boolean(config?.registered_at) || connectedSandbox || cloudApiConnected === true;
   const lastRegistrationError = config?.last_registration_error ?? null;
 
   const [verifyingRegistration, setVerifyingRegistration] = useState(false);
@@ -131,6 +132,10 @@ export function WhatsAppConfig() {
     last_registration_error?: string | null;
     registered_at?: string | null;
     subscribed_apps_at?: string | null;
+    cloud_api_connection?: string;
+    coexistence?: string;
+    webhook_reachability?: string;
+    local_registration?: string;
   };
   const [registrationProbe, setRegistrationProbe] =
     useState<RegistrationProbe | null>(null);
@@ -195,12 +200,18 @@ export function WhatsAppConfig() {
           const payload = await res.json();
 
           if (payload.connected) {
+            setConnectedSandbox(payload.phone_info?.account_mode === 'SANDBOX' && payload.phone_info?.status === 'CONNECTED');
+            setCloudApiConnected(payload.phone_info?.platform_type === 'CLOUD_API' && payload.phone_info?.status === 'CONNECTED');
+            setCoexistenceVerified(typeof payload.phone_info?.is_on_biz_app === 'boolean' ? payload.phone_info.is_on_biz_app && payload.phone_info?.platform_type === 'CLOUD_API' : null);
             setConnectionStatus('connected');
             setResetReason(null);
             setStatusMessage('');
             setStatusMeta(null);
             setWabaSubscription(payload.waba_subscription ?? null);
           } else {
+            setConnectedSandbox(false);
+            setCloudApiConnected(null);
+            setCoexistenceVerified(null);
             setConnectionStatus('disconnected');
             setResetReason(payload.needs_reset ? 'token_corrupted' : payload.reason === 'meta_api_error' ? 'meta_api_error' : null);
             setStatusMessage(payload.message || '');
@@ -208,10 +219,16 @@ export function WhatsAppConfig() {
             setWabaSubscription(null);
           }
         } catch (err) {
+          setConnectedSandbox(false);
+          setCloudApiConnected(null);
+          setCoexistenceVerified(null);
           console.error('Health check failed:', err);
           setConnectionStatus('disconnected');
         }
       } else {
+        setConnectedSandbox(false);
+        setCloudApiConnected(null);
+        setCoexistenceVerified(null);
         setConnectionStatus('disconnected');
         setResetReason(null);
         setStatusMessage('');
@@ -430,9 +447,8 @@ export function WhatsAppConfig() {
         method: 'GET',
       });
       const data = (await res.json()) as RegistrationProbe;
-      setRegistrationProbe(data);
-      if (data.live) {
-        toast.success(t('fullyWired'));
+      if (data.cloud_api_connection === 'connected') {
+        toast.success(t('metaCloudConnected'));
       } else {
         toast.error(
           t('notFullyRegistered'),
@@ -440,6 +456,7 @@ export function WhatsAppConfig() {
         );
       }
       if (accountId) await fetchConfig(accountId);
+      setRegistrationProbe(data);
     } catch (err) {
       console.error('verify-registration failed:', err);
       toast.error(t('verifyEndpointUnreachable'));
@@ -636,11 +653,7 @@ export function WhatsAppConfig() {
           {connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
         </Alert>
 
-        {/* Registration Status — the "is it actually live?" check.
-            Credentials being valid is necessary but not sufficient;
-            without a successful /register call the number won't
-            receive inbound events. Surface this dimension separately
-            so users don't trust a misleading green banner. */}
+        {/* Meta connection and local /register history are separate evidence. */}
         {config && (
           <Alert
             className={
@@ -661,9 +674,7 @@ export function WhatsAppConfig() {
                     'mb-0 ' + (isRegistered ? 'text-emerald-200' : 'text-amber-200')
                   }
                 >
-                  {isRegistered
-                    ? t('registered')
-                    : t('notRegistered')}
+                  {cloudApiConnected === true ? t('metaCloudConnected') : cloudApiConnected === false ? t('metaCloudNotConnected') : t('metaCloudUnknown')}
                 </AlertTitle>
               </div>
               <Button
@@ -682,7 +693,11 @@ export function WhatsAppConfig() {
               </Button>
             </div>
             <AlertDescription className="text-muted-foreground mt-2 text-xs leading-relaxed">
-              {isRegistered ? (
+              {coexistenceVerified === true ? (
+                <>{t('coexistenceVerified')}</>
+              ) : connectedSandbox && !config.registered_at ? (
+                <>{t('metaTestNumberConnected')}</>
+              ) : config.registered_at ? (
                 <span
                   dangerouslySetInnerHTML={{
                     __html: t('subscribedSince', {
@@ -692,7 +707,7 @@ export function WhatsAppConfig() {
                     }),
                   }}
                 />
-              ) : lastRegistrationError ? (
+              ) : lastRegistrationError && cloudApiConnected !== true ? (
                 <>
                   {t('lastAttemptFailed')}
                   <span className="text-red-300">
@@ -701,7 +716,7 @@ export function WhatsAppConfig() {
                   . {t('retryHint')}
                 </>
               ) : (
-                <>{t('noRegistrationHint')}</>
+                <>{t('localRegistrationNotRecorded')}</>
               )}
             </AlertDescription>
 
@@ -709,8 +724,8 @@ export function WhatsAppConfig() {
               <div className="mt-3 rounded border border-border bg-card/60 px-3 py-2 space-y-1.5 text-[11px]">
                 <p className="font-medium text-foreground">
                   {t('diagnosticLastRun')}
-                  <span className={registrationProbe.live ? 'text-emerald-400' : 'text-amber-400'}>
-                    {registrationProbe.live ? t('live') : t('notLive')}
+                  <span className={registrationProbe.cloud_api_connection === 'connected' ? 'text-emerald-400' : 'text-amber-400'}>
+                    {registrationProbe.cloud_api_connection === 'connected' ? t('metaCloudConnected') : t('metaCloudUnknown')}
                   </span>
                 </p>
                 <ul className="space-y-0.5 text-muted-foreground">
@@ -727,6 +742,7 @@ export function WhatsAppConfig() {
                     </li>
                   ))}
                 </ul>
+                <p>{t('webhookReachabilityUnverified')}</p>
                 {(registrationProbe.errors ?? []).length > 0 && (
                   <ul className="pt-1 space-y-0.5 text-red-300">
                     {registrationProbe.errors?.map((e, i) => (

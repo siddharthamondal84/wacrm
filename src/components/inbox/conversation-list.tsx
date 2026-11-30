@@ -408,6 +408,19 @@ export function ConversationList({
         ) : filtered.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <p className="text-sm text-muted-foreground">{t("noConversations")}</p>
+            {conversations.length > 0 && (
+              <button
+                type="button"
+                className="mt-3 text-sm text-primary underline"
+                onClick={() => {
+                  setFilter("all");
+                  setSearch("");
+                  clearContactFilters();
+                }}
+              >
+                {t("filterAll")}
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col">

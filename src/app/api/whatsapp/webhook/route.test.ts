@@ -68,6 +68,7 @@ vi.mock('@supabase/supabase-js', () => ({
                   data: [
                     {
                       account_id: 'acc-1',
+                      waba_id: '1085938180761574',
                       user_id: 'user-1',
                       access_token: 'enc',
                       mirror_inbound_media: h.state.mirrorInboundMedia,
@@ -755,6 +756,37 @@ const USERNAME_ONLY_CONTACTS = [
 ]
 
 describe('inbound webhook: business-scoped user IDs (#519)', () => {
+  it('persists a production-shaped coexistence text delivery without contacts', async () => {
+    mockFindExistingContact.mockResolvedValue(null)
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [{
+        id: '1085938180761574',
+        changes: [{
+          field: 'messages',
+          value: {
+            messaging_product: 'whatsapp',
+            metadata: { display_phone_number: '15550000000', phone_number_id: '1240549362476122' },
+            messages: [{ id: 'wamid.synthetic-coexistence', from: '15550001111', from_user_id: 'US.12345678901234', timestamp: '1700000000', type: 'text', text: { body: 'Synthetic customer text' } }],
+          },
+        }],
+      }],
+    }
+    const response = await POST(signedPost(JSON.stringify(payload)))
+    expect((response as { init?: { status?: number } }).init?.status).toBe(200)
+    for (const callback of h.state.afterCallbacks) await callback()
+    expect(h.state.whatsappConfigLookups).toContainEqual({ columns: '*', value: '1240549362476122' })
+    expect(h.state.contactInserts[0]).toMatchObject({ account_id: 'acc-1', wa_user_id: 'US.12345678901234' })
+    expect(h.state.upsertCalls[0].row).toMatchObject({ sender_type: 'customer', content_type: 'text', message_id: 'wamid.synthetic-coexistence' })
+  })
+
+  it('refuses a webhook entry whose WABA differs from the phone config', async () => {
+    const payload = { entry: [{ id: 'different-waba', changes: [{ field: 'messages', value: { metadata: { phone_number_id: '1240549362476122' }, messages: [{ id: 'wamid.synthetic', from: '15550001111', timestamp: '1700000000', type: 'text', text: { body: 'Synthetic' } }] } }] }] }
+    await POST(signedPost(JSON.stringify(payload)))
+    for (const callback of h.state.afterCallbacks) await callback()
+    expect(h.state.upsertCalls).toHaveLength(0)
+  })
+
   it('creates ONE contact keyed on the BSUID when Meta sends no phone', async () => {
     // Nothing on file under either key yet.
     h.state.contactByWaUserId = null

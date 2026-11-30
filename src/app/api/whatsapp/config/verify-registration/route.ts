@@ -7,16 +7,14 @@ import {
 } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
+import { phoneRegistrationStatus } from '@/lib/whatsapp/registration-status'
 
 const t = getT('Api')
 
 /**
  * GET /api/whatsapp/config/verify-registration
  *
- * Diagnostic endpoint — confirms the user's saved phone number is
- * actually reachable on Meta's side. Solves the failure mode that
- * surfaced the multi-number bug originally: "UI says Connected but
- * Meta isn't delivering events."
+ * Diagnostic endpoint for Meta phone state and local setup history.
  *
  * Three checks run independently so the UI can show which step
  * passes and which fails:
@@ -24,13 +22,13 @@ const t = getT('Api')
  *   1. phone_info  — GET /{phone_number_id} succeeds
  *   2. waba_subscription — our app appears in
  *                    GET /{waba_id}/subscribed_apps
- *   3. registered_at — local timestamp set by POST /config when
- *                    /register last succeeded; NULL means the
- *                    number was saved but never actually subscribed
+ *   3. registered_at — local timestamp set when /register succeeded.
+ *      Its absence says nothing conclusive about a number already
+ *      connected on Meta, including Business app coexistence.
  *
- * Returns 200 in every case so the UI can render diagnostic detail
- * rather than a generic error toast. The combined `live` flag is
- * what the UI badges on.
+ * Returns 200 in every non-auth case. `live` means Meta reports a
+ * connected Cloud API number and a WABA subscription; webhook delivery
+ * remains unverified until a real callback event is observed.
  */
 export async function GET() {
   const supabase = await createClient()
@@ -97,22 +95,35 @@ export async function GET() {
     phone_metadata_ok: boolean
     waba_subscribed_to_app: boolean | null
     locally_marked_registered: boolean
+    cloud_api_connected: boolean | null
+    coexistence_verified: boolean | null
+    webhook_reachable: boolean | null
   } = {
     config_exists: true,
     token_decryptable: true,
     phone_metadata_ok: false,
     waba_subscribed_to_app: null,
     locally_marked_registered: config.registered_at != null,
+    cloud_api_connected: null,
+    coexistence_verified: null,
+    webhook_reachable: null,
   }
   const errors: string[] = []
 
-  // 1. Phone metadata
+  // 1. Phone metadata, including Meta's own sandbox and connection state.
+  let connectedSandbox = false
   try {
-    await verifyPhoneNumber({
+    const phoneInfo = await verifyPhoneNumber({
       phoneNumberId: config.phone_number_id,
       accessToken,
     })
     checks.phone_metadata_ok = true
+    const state = phoneRegistrationStatus(phoneInfo, config.registered_at)
+    checks.cloud_api_connected = state.cloudApiConnected
+    checks.coexistence_verified = typeof phoneInfo.is_on_biz_app === 'boolean'
+      ? state.coexistenceVerified
+      : null
+    connectedSandbox = state.connectedSandbox
   } catch (err) {
     errors.push(
       t('whatsappConfig.phoneCheckFailed', { message: err instanceof Error ? err.message : String(err) }),
@@ -147,14 +158,22 @@ export async function GET() {
     )
   }
 
-  const live =
-    checks.phone_metadata_ok &&
-    (checks.waba_subscribed_to_app ?? false) &&
-    checks.locally_marked_registered
+  // No server-side Meta delivery probe exists here. A configured ngrok
+  // callback is not proof that Meta can reach it, so keep this unknown.
+  // Compatibility field: Meta connection + subscription, not proof of
+  // callback delivery. The separate reachability state remains unverified.
+  const live = checks.cloud_api_connected === true && checks.waba_subscribed_to_app === true
 
   return NextResponse.json({
     live,
     checks,
+    connected_sandbox: connectedSandbox,
+    token_valid: checks.phone_metadata_ok,
+    phone_metadata: checks.phone_metadata_ok ? 'verified' : 'unavailable',
+    cloud_api_connection: checks.cloud_api_connected === null ? 'unknown' : checks.cloud_api_connected ? 'connected' : 'not_connected',
+    coexistence: checks.coexistence_verified === null ? 'unknown' : checks.coexistence_verified ? 'verified' : 'not_verified',
+    webhook_reachability: 'unverified',
+    local_registration: checks.locally_marked_registered ? 'recorded' : 'not_recorded',
     errors,
     last_registration_error: config.last_registration_error ?? null,
     registered_at: config.registered_at ?? null,
