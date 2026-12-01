@@ -83,6 +83,17 @@ site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://localhost:3000/**"]
 ```
 
+## Optional: signup without an email confirmation step
+
+For a simpler email-and-password signup, an operator can turn off
+**Confirm Email** under Supabase **Authentication → Providers → Email**.
+Supabase then returns a session from `signUp`, and the CRM goes straight
+to the dashboard (or the invite acceptance page). Login remains the same
+email-and-password form. This also means an email address is treated as
+confirmed without proving that the new user owns it; choose this only if
+that tradeoff fits your service. Password-reset links still depend on the
+Site URL and Redirect URLs above.
+
 ## Opening the link on another device
 
 The default flow is PKCE: the browser that *requested* the email holds

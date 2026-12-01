@@ -78,7 +78,7 @@ function SignupPageInner() {
       : "/dashboard";
     const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -92,6 +92,14 @@ function SignupPageInner() {
     if (error) {
       setError(error.message);
       setLoading(false);
+      return;
+    }
+
+    if (data.session) {
+      // When Supabase email confirmation is disabled, signUp already
+      // established a session. Navigate with a full request so the
+      // dashboard middleware sees the freshly written auth cookies.
+      window.location.href = next;
       return;
     }
 
