@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
+import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -15,7 +16,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, CheckCircle, UsersRound } from "lucide-react";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -29,6 +29,7 @@ export default function SignupPage() {
 
 function SignupPageInner() {
   const searchParams = useSearchParams();
+  const { brand } = useBranding();
   // When the user lands here from `/join/<token>` we carry the
   // invite token in the query so it survives the signup → email
   // verification → redirect round-trip. `emailRedirectTo` below
@@ -104,8 +105,9 @@ function SignupPageInner() {
         <Card className="w-full max-w-md border-border bg-card">
           <CardHeader className="items-center text-center">
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <CheckCircle className="h-6 w-6 text-primary" />
+              <BrandMark className="h-12 w-12" iconClassName="h-6 w-6" />
             </div>
+            <p className="text-sm font-semibold text-foreground">{brand.name}</p>
             <CardTitle className="text-xl text-foreground">
               {t("checkEmailTitle")}
             </CardTitle>
@@ -144,12 +146,9 @@ function SignupPageInner() {
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
           <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
-            ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
-            )}
+            <BrandMark className="h-12 w-12" iconClassName="h-6 w-6" />
           </div>
+          <p className="text-sm font-semibold text-foreground">{brand.name}</p>
           <CardTitle className="text-xl text-foreground">
             {inviteToken ? t("titleJoin") : t("title")}
           </CardTitle>
