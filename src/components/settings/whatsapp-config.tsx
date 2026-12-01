@@ -31,6 +31,7 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import type { WhatsAppConfig as WhatsAppConfigType } from '@/types';
+import { webhookCallbackUrl } from '@/lib/whatsapp/webhook-callback-url';
 
 const MASKED_TOKEN = '••••••••••••••••';
 
@@ -140,10 +141,22 @@ export function WhatsAppConfig() {
   const [registrationProbe, setRegistrationProbe] =
     useState<RegistrationProbe | null>(null);
 
-  const webhookUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/api/whatsapp/webhook`
-      : '';
+  // The route path is fixed. Store only the displayed public callback URL
+  // locally so an ngrok URL can be copied while the app is opened on localhost.
+  const [webhookUrl, setWebhookUrl] = useState('');
+  useEffect(() => {
+    if (!accountId) return;
+    const key = `wacrm:webhook-callback:${accountId}`;
+    const saved = localStorage.getItem(key);
+    setWebhookUrl(webhookCallbackUrl(saved ?? '') ?? `${window.location.origin}/api/whatsapp/webhook`);
+  }, [accountId]);
+  const normalizedWebhookUrl = webhookCallbackUrl(webhookUrl);
+
+  function handleWebhookUrlBlur() {
+    if (!accountId || !normalizedWebhookUrl) return;
+    setWebhookUrl(normalizedWebhookUrl);
+    localStorage.setItem(`wacrm:webhook-callback:${accountId}`, normalizedWebhookUrl);
+  }
 
   const fetchConfig = useCallback(async (acctId: string) => {
     setLoading(true);
@@ -502,9 +515,18 @@ export function WhatsAppConfig() {
     }
   }
 
-  function handleCopyWebhookUrl() {
-    navigator.clipboard.writeText(webhookUrl);
-    toast.success(t('webhookCopied'));
+  async function handleCopyWebhookUrl() {
+    if (!normalizedWebhookUrl) {
+      toast.error('Enter a valid HTTPS URL for this webhook');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(normalizedWebhookUrl);
+      handleWebhookUrlBlur();
+      toast.success(t('webhookCopied'));
+    } catch {
+      toast.error('Could not copy the webhook URL');
+    }
   }
 
   if (loading) {
@@ -878,9 +900,12 @@ export function WhatsAppConfig() {
               <Label className="text-muted-foreground">{t('webhookUrl')}</Label>
               <div className="flex gap-2">
                 <Input
-                  readOnly
                   value={webhookUrl}
-                  className="bg-muted border-border text-muted-foreground font-mono text-sm"
+                  onChange={(event) => setWebhookUrl(event.target.value)}
+                  onBlur={handleWebhookUrlBlur}
+                  aria-invalid={webhookUrl.length > 0 && !normalizedWebhookUrl}
+                  spellCheck={false}
+                  className="bg-muted border-border font-mono text-sm"
                 />
                 <Button
                   variant="outline"
@@ -891,6 +916,8 @@ export function WhatsAppConfig() {
                   <Copy className="size-4" />
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground">Paste your public HTTPS origin or full callback URL. This changes the copied URL on this browser only; set the same callback in Meta and keep your tunnel running.</p>
+              {webhookUrl && !normalizedWebhookUrl && <p className="text-xs text-destructive">Use HTTPS and the /api/whatsapp/webhook path.</p>}
             </div>
           </CardContent>
         </Card>
