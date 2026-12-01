@@ -45,6 +45,8 @@ function SignupPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const supabase = createClient();
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -107,6 +109,23 @@ function SignupPageInner() {
     setLoading(false);
   };
 
+  const handleResend = async () => {
+    setResending(true);
+    setResendMessage(null);
+    const next = inviteToken
+      ? `/join/${encodeURIComponent(inviteToken)}`
+      : "/dashboard";
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      },
+    });
+    setResendMessage(error?.message ?? t("resendSuccess"));
+    setResending(false);
+  };
+
   if (success) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -129,6 +148,20 @@ function SignupPageInner() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={resending}
+              onClick={handleResend}
+              className="mb-3 w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              {resending ? t("resending") : t("resendConfirmation")}
+            </Button>
+            {resendMessage && (
+              <p role="status" className="mb-3 text-center text-sm text-muted-foreground">
+                {resendMessage}
+              </p>
+            )}
             <Link
               href={
                 inviteToken
