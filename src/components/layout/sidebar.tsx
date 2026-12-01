@@ -190,7 +190,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
-            <BrandMark />
+            <BrandMark className="h-10 w-10" iconClassName="h-5 w-5" />
             <span className="min-w-0 truncate text-sm font-semibold text-foreground">
               {brand.name || t("title")}
             </span>
