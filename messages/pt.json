@@ -2304,6 +2304,14 @@
     "sending": "Enviando...",
     "sendLink": "Enviar link de redefinição"
   },
+  "ConfirmRecoveryPage": {
+    "title": "Continuar redefinição de senha",
+    "description": "Toque abaixo para verificar o link e escolher uma nova senha.",
+    "continue": "Continuar",
+    "verifying": "Verificando...",
+    "invalidLink": "Este link não é mais válido. Solicite um novo.",
+    "requestNewLink": "Solicitar novo link"
+  },
   "ResetPasswordPage": {
     "title": "Escolha uma nova senha",
     "desc": "Informe uma nova senha para a sua conta.",
@@ -2317,7 +2325,7 @@
     "passwordTooShort": "A senha deve ter pelo menos 6 caracteres",
     "checking": "Verificando seu link...",
     "expiredTitle": "Este link não é mais válido",
-    "expiredDesc": "Links de redefinição de senha funcionam uma vez e expiram em pouco tempo. Peça um novo e abra-o no mesmo navegador em que o solicitou.",
+    "expiredDesc": "Links de redefinição de senha funcionam uma vez e expiram em pouco tempo. Solicite um novo link para tentar novamente.",
     "requestNewLink": "Pedir um novo link",
     "backToSignIn": "Voltar ao login",
     "successTitle": "Senha atualizada",

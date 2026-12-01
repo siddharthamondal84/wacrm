@@ -1,14 +1,11 @@
 # Supabase CLI configuration.
 #
-# This file exists for ONE reason: the CI job in
-# `.github/workflows/migrations.yml` needs a project directory the CLI
-# recognises before it can boot a throwaway Postgres and replay
-# `supabase/migrations/` against it.
+# The CI job in `.github/workflows/migrations.yml` uses this directory
+# to replay migrations. The recovery email template below is also
+# pushed to the hosted project so links work across browsers.
 #
-# It is NOT a mirror of the hosted project's settings. Auth providers,
-# storage limits, SMTP, rate limits and the rest are configured in the
-# Supabase dashboard and are deliberately left out here rather than
-# duplicated into a second source of truth that would quietly drift.
+# It is NOT a mirror of all hosted settings. Auth providers, storage
+# limits, SMTP, rate limits and other settings remain in the dashboard.
 # Run `supabase init` if you ever want the CLI's full annotated
 # reference version of this file.
 project_id = "wacrm"
@@ -27,3 +24,7 @@ major_version = 17
 # to the WhatsApp webhook; its GET token and POST HMAC are checked in code.
 [functions.meta-whatsapp-webhook]
 verify_jwt = false
+
+[auth.email.template.recovery]
+subject = "Reset your Conversaflow CRM password"
+content_path = "./supabase/templates/recovery.html"

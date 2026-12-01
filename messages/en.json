@@ -2304,6 +2304,14 @@
     "sending": "Sending...",
     "sendLink": "Send reset link"
   },
+  "ConfirmRecoveryPage": {
+    "title": "Continue password reset",
+    "description": "Tap below to verify your reset link and choose a new password.",
+    "continue": "Continue",
+    "verifying": "Verifying...",
+    "invalidLink": "This reset link is no longer valid. Request a new one.",
+    "requestNewLink": "Request a new link"
+  },
   "ResetPasswordPage": {
     "title": "Choose a new password",
     "desc": "Enter a new password for your account.",
@@ -2317,7 +2325,7 @@
     "passwordTooShort": "Password must be at least 6 characters",
     "checking": "Checking your link...",
     "expiredTitle": "This link is no longer valid",
-    "expiredDesc": "Password reset links work once and expire after a short while. Request a new one and open it in the same browser you requested it from.",
+    "expiredDesc": "Password reset links work once and expire after a short while. Request a new link to try again.",
     "requestNewLink": "Request a new link",
     "backToSignIn": "Back to sign in",
     "successTitle": "Password updated",

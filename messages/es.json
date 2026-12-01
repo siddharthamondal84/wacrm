@@ -2304,6 +2304,14 @@
     "sending": "Enviando...",
     "sendLink": "Enviar enlace de restablecimiento"
   },
+  "ConfirmRecoveryPage": {
+    "title": "Continuar con el restablecimiento",
+    "description": "Pulsa abajo para verificar el enlace y elegir una nueva contraseña.",
+    "continue": "Continuar",
+    "verifying": "Verificando...",
+    "invalidLink": "Este enlace ya no es válido. Solicita uno nuevo.",
+    "requestNewLink": "Solicitar un nuevo enlace"
+  },
   "ResetPasswordPage": {
     "title": "Elige una nueva contraseña",
     "desc": "Ingresa una nueva contraseña para tu cuenta.",
@@ -2317,7 +2325,7 @@
     "passwordTooShort": "La contraseña debe tener al menos 6 caracteres",
     "checking": "Comprobando tu enlace...",
     "expiredTitle": "Este enlace ya no es válido",
-    "expiredDesc": "Los enlaces para restablecer la contraseña funcionan una sola vez y expiran pronto. Pide uno nuevo y ábrelo en el mismo navegador desde el que lo solicitaste.",
+    "expiredDesc": "Los enlaces para restablecer la contraseña funcionan una sola vez y expiran pronto. Solicita un enlace nuevo para volver a intentarlo.",
     "requestNewLink": "Pedir un enlace nuevo",
     "backToSignIn": "Volver a iniciar sesión",
     "successTitle": "Contraseña actualizada",
