@@ -197,6 +197,9 @@ export function MessageThread({
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
+  const loadedConversationIdRef = useRef<string | null>(null);
+  const renderedConversationIdRef = useRef<string | null>(null);
+  const atBottomRef = useRef(true);
   const [olderPages, setOlderPages] = useState<{
     conversationId: string;
     hasOlder: boolean;
@@ -359,7 +362,9 @@ export function MessageThread({
     let cancelled = false;
 
     (async () => {
-      setLoading(true);
+      // A background resync must not replace the visible chat with a
+      // spinner. Show loading only for the first fetch of a thread.
+      if (loadedConversationIdRef.current !== conversationId) setLoading(true);
 
       const { data, error } = await supabase
         .from("messages")
@@ -382,7 +387,8 @@ export function MessageThread({
         onMessagesLoadedRef.current(newestPage, conversationId);
       }
 
-      if (!cancelled) setLoading(false);
+      loadedConversationIdRef.current = conversationId;
+      setLoading(false);
     })();
 
     return () => {
@@ -561,18 +567,24 @@ export function MessageThread({
       });
   }, [conversationId, hasUnread]);
 
-  // Auto-scroll to bottom on new messages
+  // Stay at the bottom only when the reader was already there. A
+  // background resync or realtime status update must not jump someone
+  // who has scrolled up to read earlier messages.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (renderedConversationIdRef.current !== conversationId) {
+      renderedConversationIdRef.current = conversationId ?? null;
+      atBottomRef.current = true;
+    }
     const anchor = scrollAnchorRef.current;
     scrollAnchorRef.current = null;
     if (anchor) {
       el.scrollTop = el.scrollHeight - anchor.scrollHeight + anchor.scrollTop;
       return;
     }
-    el.scrollTop = el.scrollHeight;
-  }, [messages]);
+    if (atBottomRef.current) el.scrollTop = el.scrollHeight;
+  }, [conversationId, messages]);
 
   const handleSend = useCallback(
     async (text: string, replyToId?: string) => {
@@ -1193,7 +1205,14 @@ export function MessageThread({
       </div>
 
       {/* Messages Area */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4">
+      <div
+        ref={scrollRef}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="flex-1 overflow-y-auto px-4 py-4"
+      >
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
