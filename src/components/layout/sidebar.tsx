@@ -293,6 +293,11 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           </ul>
         </nav>
 
+        <div className="shrink-0 px-4 pb-2 text-[11px] text-muted-foreground">
+          <p>A product of Datasoft Consulting</p>
+          <div className="mt-1 flex gap-3"><Link href="/privacy-policy" className="hover:text-foreground">Privacy</Link><Link href="/terms-and-conditions" className="hover:text-foreground">Terms</Link></div>
+        </div>
+
         {/* User section */}
         <div className="shrink-0 border-t border-border p-3">
           {/* Account name display — surfaced only when the account

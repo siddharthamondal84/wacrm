@@ -27,8 +27,8 @@ export async function GET() {
     const session = await createClient()
     const { data: { user } } = await session.auth.getUser()
     return NextResponse.json({
-      name: brand?.name ?? 'CRM Template for WhatsApp',
-      logoUrl: brand ? brandLogoUrl(brand.logo_path, brand.updated_at) : null,
+      name: brand?.name ?? 'conversaflow crm',
+      logoUrl: brand?.logo_path ? brandLogoUrl(brand.logo_path, brand.updated_at) : '/conversaflow-logo.png',
       canEdit: !!user && !!owner && user.id === owner.owner_user_id && (!brand || brand.owner_account_id === owner.id),
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
@@ -73,7 +73,7 @@ export async function PATCH(request: Request) {
       throw error
     }
     if (old?.logo_path && old.logo_path !== logoPath) await client.storage.from(BRAND_BUCKET).remove([old.logo_path])
-    return NextResponse.json({ name: name.trim(), logoUrl: brandLogoUrl(logoPath, updatedAt), canEdit: true })
+    return NextResponse.json({ name: name.trim(), logoUrl: brandLogoUrl(logoPath, updatedAt) ?? '/conversaflow-logo.png', canEdit: true })
   } catch (error) {
     return toErrorResponse(error)
   }

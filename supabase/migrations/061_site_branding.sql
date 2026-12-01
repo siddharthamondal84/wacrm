@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS site_branding (
 );
 
 INSERT INTO site_branding (id, owner_account_id, name)
-SELECT TRUE, id, 'CRM Template for WhatsApp'
+SELECT TRUE, id, 'conversaflow crm'
 FROM accounts
 ORDER BY created_at, id
 LIMIT 1

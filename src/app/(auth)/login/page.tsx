@@ -174,6 +174,9 @@ function LoginPageInner() {
             </Link>
           </p>
         </CardContent>
+        <div className="border-t border-border px-6 py-4 text-center text-xs text-muted-foreground">
+          A product of Datasoft Consulting · <Link href="/privacy-policy" className="text-primary hover:underline">Privacy Policy</Link> · <Link href="/terms-and-conditions" className="text-primary hover:underline">Terms and Conditions</Link>
+        </div>
       </Card>
     </div>
   );
