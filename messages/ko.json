@@ -351,6 +351,7 @@
       "unknown": "알 수 없음"
     },
     "messageThread": {
+      "adGraphic": "광고 이미지",
       "sourceAd": "WhatsApp 광고에서 유입",
       "sourcePost": "소셜 게시물에서 유입",
       "adId": "광고 ID: {id}",

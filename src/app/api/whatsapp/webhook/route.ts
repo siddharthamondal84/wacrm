@@ -792,6 +792,7 @@ async function processMessage(
               body: message.referral.body,
               media_type: message.referral.media_type,
               image_url: message.referral.image_url,
+              video_url: message.referral.video_url,
               thumbnail_url: message.referral.thumbnail_url,
             }
           : null,

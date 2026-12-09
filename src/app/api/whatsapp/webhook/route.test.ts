@@ -529,6 +529,9 @@ describe('inbound webhook: Click to WhatsApp ad referrals', () => {
         source_url: 'https://fb.me/example-ad',
         headline: 'HydraFacial consultation',
         body: 'Book a consultation',
+        media_type: 'video',
+        video_url: 'https://video.xx.fbcdn.net/example.mp4',
+        thumbnail_url: 'https://scontent.xx.fbcdn.net/example.jpg',
         ctwa_clid: 'private-click-id',
       },
     })
@@ -539,6 +542,9 @@ describe('inbound webhook: Click to WhatsApp ad referrals', () => {
       source_url: 'https://fb.me/example-ad',
       headline: 'HydraFacial consultation',
       body: 'Book a consultation',
+      media_type: 'video',
+      video_url: 'https://video.xx.fbcdn.net/example.mp4',
+      thumbnail_url: 'https://scontent.xx.fbcdn.net/example.jpg',
     })
     expect(h.state.upsertCalls[0].row.ad_referral).not.toHaveProperty('ctwa_clid')
   })

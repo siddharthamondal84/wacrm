@@ -351,6 +351,7 @@
       "unknown": "Unknown"
     },
     "messageThread": {
+      "adGraphic": "Ad graphic",
       "sourceAd": "From WhatsApp ad",
       "sourcePost": "From social post",
       "adId": "Ad ID: {id}",

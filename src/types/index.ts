@@ -239,6 +239,7 @@ export interface WhatsAppAdReferral {
   headline?: string;
   body?: string;
   image_url?: string;
+  video_url?: string;
   thumbnail_url?: string;
   media_type?: string;
 }

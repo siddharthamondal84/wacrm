@@ -351,6 +351,7 @@
       "unknown": "Desconhecido"
     },
     "messageThread": {
+      "adGraphic": "Imagem do anúncio",
       "sourceAd": "Do anúncio do WhatsApp",
       "sourcePost": "De uma publicação",
       "adId": "ID do anúncio: {id}",
