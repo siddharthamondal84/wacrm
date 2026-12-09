@@ -351,6 +351,7 @@
       "unknown": "Desconocido"
     },
     "messageThread": {
+      "recentBroadcastTemplate": "Difusión reciente: {name}",
       "backToConversations": "Volver a las conversaciones",
       "hideContactPanel": "Ocultar panel del contacto",
       "showContactPanel": "Mostrar panel del contacto",

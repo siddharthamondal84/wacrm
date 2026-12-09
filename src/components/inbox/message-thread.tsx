@@ -210,6 +210,30 @@ export function MessageThread({
   const [profilesVersion, setProfilesVersion] = useState(0);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [sentTemplates, setSentTemplates] = useState<MessageTemplate[]>([]);
+  const [recentBroadcastTemplate, setRecentBroadcastTemplate] = useState<string | null>(null);
+  useEffect(() => {
+    setRecentBroadcastTemplate(null);
+    if (!contact?.id) return;
+    let cancelled = false;
+    const supabase = createClient();
+    void (async () => {
+      const { data, error } = await supabase
+        .from("broadcast_recipients")
+        .select("sent_at, broadcasts!inner(template_name)")
+        .eq("contact_id", contact.id)
+        .not("sent_at", "is", null)
+        .order("sent_at", { ascending: false })
+        .limit(1);
+      if (cancelled) return;
+      if (error) {
+        console.error("Failed to fetch recent broadcast template:", error);
+        return;
+      }
+      const broadcast = data?.[0]?.broadcasts as { template_name?: string } | null;
+      setRecentBroadcastTemplate(broadcast?.template_name ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [contact?.id, resyncToken]);
   const sentTemplateNames = useMemo(
     () => templateNamesInMessages(messages).join("\n"),
     [messages],
@@ -1060,6 +1084,11 @@ export function MessageThread({
             <Clock className="h-3 w-3" />
             {sessionInfo.remaining}
           </Badge>
+          {recentBroadcastTemplate && (
+            <Badge variant="outline" className="hidden max-w-48 gap-1 border-border text-[10px] text-muted-foreground md:inline-flex" title={t("recentBroadcastTemplate", { name: recentBroadcastTemplate })}>
+              <span className="truncate">{t("recentBroadcastTemplate", { name: recentBroadcastTemplate })}</span>
+            </Badge>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
