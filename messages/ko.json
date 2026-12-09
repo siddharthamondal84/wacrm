@@ -351,6 +351,10 @@
       "unknown": "알 수 없음"
     },
     "messageThread": {
+      "sourceAd": "WhatsApp 광고에서 유입",
+      "sourcePost": "소셜 게시물에서 유입",
+      "adId": "광고 ID: {id}",
+      "viewAd": "광고 보기",
       "recentBroadcastTemplate": "최근 브로드캐스트: {name}",
       "backToConversations": "대화 목록으로 돌아가기",
       "hideContactPanel": "연락처 패널 숨기기",

@@ -232,6 +232,17 @@ export type ContentType =
   | 'interactive';
 export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
+export interface WhatsAppAdReferral {
+  source_type?: string;
+  source_id?: string;
+  source_url?: string;
+  headline?: string;
+  body?: string;
+  image_url?: string;
+  thumbnail_url?: string;
+  media_type?: string;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -247,6 +258,7 @@ export interface Message {
    */
   media_type?: string | null;
   template_name?: string;
+  ad_referral?: WhatsAppAdReferral | null;
   message_id?: string;
   status: MessageStatus;
   created_at: string;

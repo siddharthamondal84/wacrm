@@ -519,6 +519,36 @@ describe('inbound webhook: template quick-reply buttons (#478)', () => {
   })
 })
 
+describe('inbound webhook: Click to WhatsApp ad referrals', () => {
+  it('keeps the ad details on the inbound message without the click ID', async () => {
+    await runWebhook({
+      ...TEXT_MESSAGE,
+      referral: {
+        source_type: 'ad',
+        source_id: '123456789',
+        source_url: 'https://fb.me/example-ad',
+        headline: 'HydraFacial consultation',
+        body: 'Book a consultation',
+        ctwa_clid: 'private-click-id',
+      },
+    })
+
+    expect(h.state.upsertCalls[0].row.ad_referral).toMatchObject({
+      source_type: 'ad',
+      source_id: '123456789',
+      source_url: 'https://fb.me/example-ad',
+      headline: 'HydraFacial consultation',
+      body: 'Book a consultation',
+    })
+    expect(h.state.upsertCalls[0].row.ad_referral).not.toHaveProperty('ctwa_clid')
+  })
+
+  it('leaves ordinary WhatsApp messages without ad attribution', async () => {
+    await runWebhook()
+    expect(h.state.upsertCalls[0].row.ad_referral).toBeNull()
+  })
+})
+
 describe('inbound webhook: unsupported messages keep Meta’s reason', () => {
   // Meta sends `type: 'unsupported'` with no content and an `errors[0]`
   // saying why — the only account of what the customer sent, since there

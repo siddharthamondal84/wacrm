@@ -351,6 +351,10 @@
       "unknown": "Unknown"
     },
     "messageThread": {
+      "sourceAd": "From WhatsApp ad",
+      "sourcePost": "From social post",
+      "adId": "Ad ID: {id}",
+      "viewAd": "View ad",
       "recentBroadcastTemplate": "Recent broadcast: {name}",
       "backToConversations": "Back to conversations",
       "hideContactPanel": "Hide contact panel",

@@ -32,6 +32,7 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import type { WhatsAppAdReferral } from '@/types'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -96,6 +97,7 @@ interface WhatsAppMessage {
    * payload and mirrors the label into it).
    */
   button?: { text?: string; payload?: string }
+  referral?: WhatsAppAdReferral & { ctwa_clid?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
   /**
@@ -779,6 +781,20 @@ async function processMessage(
         // the column; null for every other content_type so existing inserts
         // behave identically.
         interactive_reply_id: interactiveReplyId,
+        // Meta supplies this on the inbound message opened from an ad or post.
+        // Keep creative details without storing the click ID.
+        ad_referral: message.referral
+          ? {
+              source_type: message.referral.source_type,
+              source_id: message.referral.source_id,
+              source_url: message.referral.source_url,
+              headline: message.referral.headline,
+              body: message.referral.body,
+              media_type: message.referral.media_type,
+              image_url: message.referral.image_url,
+              thumbnail_url: message.referral.thumbnail_url,
+            }
+          : null,
         // Non-null only for a `type: 'unsupported'` delivery, where they
         // hold Meta's reason. Inbound rows are never status='failed', so
         // the thread's delivery-failure banner (which gates on that) is

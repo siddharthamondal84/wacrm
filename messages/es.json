@@ -351,6 +351,10 @@
       "unknown": "Desconocido"
     },
     "messageThread": {
+      "sourceAd": "Desde un anuncio de WhatsApp",
+      "sourcePost": "Desde una publicación",
+      "adId": "ID del anuncio: {id}",
+      "viewAd": "Ver anuncio",
       "recentBroadcastTemplate": "Difusión reciente: {name}",
       "backToConversations": "Volver a las conversaciones",
       "hideContactPanel": "Ocultar panel del contacto",

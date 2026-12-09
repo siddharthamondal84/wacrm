@@ -16,6 +16,7 @@ import type {
   MessageTemplate,
   Profile,
   InteractiveMessagePayload,
+  WhatsAppAdReferral,
 } from "@/types";
 import {
   MessageSquare,
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessageBubble } from "./message-bubble";
+import { AdReferralCard } from "./ad-referral-card";
 import { MessageActions } from "./message-actions";
 import { MediaLightbox } from "./media-lightbox";
 import { collectMediaGallery } from "@/lib/media/gallery";
@@ -210,6 +212,29 @@ export function MessageThread({
   const [profilesVersion, setProfilesVersion] = useState(0);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [sentTemplates, setSentTemplates] = useState<MessageTemplate[]>([]);
+  const [adReferral, setAdReferral] = useState<WhatsAppAdReferral | null>(null);
+  useEffect(() => {
+    setAdReferral(null);
+    if (!conversation?.id) return;
+    let cancelled = false;
+    const supabase = createClient();
+    void (async () => {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("ad_referral")
+        .eq("conversation_id", conversation.id)
+        .not("ad_referral", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (cancelled) return;
+      if (error) {
+        console.error("Failed to fetch WhatsApp ad referral:", error);
+        return;
+      }
+      setAdReferral((data?.[0]?.ad_referral as WhatsAppAdReferral | null) ?? null);
+    })();
+    return () => { cancelled = true; };
+  }, [conversation?.id, resyncToken]);
   const [recentBroadcastTemplate, setRecentBroadcastTemplate] = useState<string | null>(null);
   useEffect(() => {
     setRecentBroadcastTemplate(null);
@@ -1232,6 +1257,12 @@ export function MessageThread({
           </DropdownMenu>
         </div>
       </div>
+
+      {adReferral && (
+        <div className="border-b border-border bg-card px-4 pt-3">
+          <AdReferralCard referral={adReferral} />
+        </div>
+      )}
 
       {/* Messages Area */}
       <div
