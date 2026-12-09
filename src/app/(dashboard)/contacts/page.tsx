@@ -91,6 +91,14 @@ export default function ContactsPage() {
   const [editContactTags, setEditContactTags] = useState<ContactTag[]>([]);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailContactId, setDetailContactId] = useState<string | null>(null);
+  useEffect(() => {
+    const contactId = new URLSearchParams(window.location.search).get('contact');
+    if (!contactId || !/^[0-9a-f-]{36}$/i.test(contactId)) return;
+    // A lead-form submission can link directly to this contact's detail.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDetailContactId(contactId);
+    setDetailOpen(true);
+  }, []);
   const [importOpen, setImportOpen] = useState(false);
   const [customFieldsOpen, setCustomFieldsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
